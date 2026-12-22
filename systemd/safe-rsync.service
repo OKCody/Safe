@@ -1,0 +1,13 @@
+[Unit]
+Description=Safe Daily rsync Mirror (Primary -> Secondary)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=safe
+Group=sambashare
+WorkingDirectory=/opt/safe-server
+ExecStart=/bin/bash /opt/safe-server/scripts/rsync_job.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=safe-rsync

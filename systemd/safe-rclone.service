@@ -1,0 +1,13 @@
+[Unit]
+Description=Safe Offsite rclone Sync (with SHA-256 Parity Gate)
+After=network-online.target local-fs.target
+
+[Service]
+Type=oneshot
+User=safe
+Group=sambashare
+WorkingDirectory=/opt/safe-server
+ExecStart=/bin/bash /opt/safe-server/scripts/rclone_job.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=safe-rclone

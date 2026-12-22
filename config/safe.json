@@ -1,0 +1,43 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 5000,
+    "threads": 4,
+    "max_content_length_bytes": 10737418240,
+    "channel_timeout_seconds": 600
+  },
+  "storage": {
+    "low_space_cutoff_bytes": 10737418240,
+    "primary_mount": "/mnt/safe_primary",
+    "secondary_mount": "/mnt/safe_secondary",
+    "preview_mount": "/mnt/safe_preview",
+    "offsite_mount": "/mnt/safe_offsite",
+    "staging_dirname": ".safe_staging",
+    "primary_sentinel": ".safe_primary_ok",
+    "drive_roles": {}
+  },
+  "jobs": {
+    "rsync_schedule": "daily 12:00",
+    "rclone_remote": "",
+    "rclone_schedule": "daily 23:00",
+    "scrub_schedule": "monthly",
+    "lock_file": "/tmp/safe_heavy_job.lock"
+  },
+  "alerts": {
+    "stale_backup_days": 5
+  },
+  "auth": {
+    "admin_pin_hash": "",
+    "admin_tokens": [],
+    "users": {}
+  },
+  "timeline_directories": {},
+  "state": {
+    "last_rsync_ts": null,
+    "last_rclone_ts": null,
+    "last_scrub_ts": null,
+    "last_verified_upload": {},
+    "drive_remounted": false,
+    "reconcile_cleared_for": {}
+  }
+}

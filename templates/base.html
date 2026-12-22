@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Safe{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="hidden" aria-hidden="true">
+    {{ icon_sprite|safe }}
+  </div>
+
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <svg class="icon icon-lg"><use href="#icon-safe"></use></svg>
+        <span>Safe</span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Primary Navigation">
+        <a href="/" class="nav-tab {% if active_tab == 'files' %}active{% endif %}">
+          <svg class="icon icon-sm"><use href="#icon-files"></use></svg>
+          <span>Files</span>
+        </a>
+        <a href="/?view=timeline" class="nav-tab {% if active_tab == 'timeline' %}active{% endif %}">
+          <svg class="icon icon-sm"><use href="#icon-timeline"></use></svg>
+          <span>Timeline</span>
+        </a>
+        <a href="/trash" class="nav-tab {% if active_tab == 'trash' %}active{% endif %}">
+          <svg class="icon icon-sm"><use href="#icon-trash"></use></svg>
+          <span>Trash</span>
+        </a>
+        <a href="/errors" class="nav-tab {% if active_tab == 'errors' %}active{% endif %}">
+          <svg class="icon icon-sm"><use href="#icon-error"></use></svg>
+          <span>Errors</span>
+        </a>
+        <a href="/settings" class="nav-tab {% if active_tab == 'settings' %}active{% endif %}">
+          <svg class="icon icon-sm"><use href="#icon-settings"></use></svg>
+          <span>Settings</span>
+        </a>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="pill" id="userPillBtn" type="button" onclick="SafeApp.openAuthModal()">
+          <span id="userPillLabel">Sign In</span>
+        </button>
+        <div class="seg-toggle" id="tzToggle" title="Display timezone (files remain UTC on disk)">
+          <button type="button" data-tz="utc" class="active" onclick="SafeApp.setTimezone('utc')">UTC</button>
+          <button type="button" data-tz="local" onclick="SafeApp.setTimezone('local')">Local</button>
+        </div>
+      </div>
+    </header>
+
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- PIN Authentication Modal -->
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h2 id="authModalTitle" style="margin:0;font-size:18px;">Sign In to Safe</h2>
+        <button class="btn-icon" type="button" onclick="SafeApp.closeAuthModal()">&times;</button>
+      </div>
+      <div class="form-field">
+        <label for="authScope">Scope</label>
+        <select id="authScope" onchange="SafeApp.toggleAuthUserField()">
+          <option value="user">User PIN</option>
+          <option value="admin">Admin PIN</option>
+        </select>
+      </div>
+      <div class="form-field" id="authUserGroup">
+        <label for="authUsername">Username</label>
+        <input type="text" id="authUsername" placeholder="cody" autocomplete="username">
+      </div>
+      <div class="form-field">
+        <label for="authPin">PIN</label>
+        <input type="password" id="authPin" placeholder="Enter PIN" autocomplete="current-password">
+      </div>
+      <div id="authError" class="banner banner-err hidden"></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button class="btn" type="button" onclick="SafeApp.logout()">Log Out</button>
+        <button class="btn btn-primary" type="button" onclick="SafeApp.submitAuth()">Verify PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

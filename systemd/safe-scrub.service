@@ -1,0 +1,13 @@
+[Unit]
+Description=Safe SHA-256 Bit-Rot Scrub & Parity Gate
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=safe
+Group=sambashare
+WorkingDirectory=/opt/safe-server
+ExecStart=/opt/safe-server/venv/bin/python3 /opt/safe-server/scripts/scrub_job.py
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=safe-scrub

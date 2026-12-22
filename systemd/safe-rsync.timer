@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Safe rsync Mirror daily at mid-day (12:00)
+
+[Timer]
+OnCalendar=*-*-* 12:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

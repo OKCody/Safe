@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Safe — Errors &amp; Alerts{% endblock %}
+
+{% block content %}
+<main class="main-content" style="max-width:1050px;width:100%;margin:0 auto;">
+  <div id="staleAlertsBox" class="hidden"></div>
+
+  <div class="glass-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <div>
+        <h1 style="margin:0;font-size:20px;">Errors &amp; Maintenance</h1>
+        <div class="muted" style="font-size:12.5px;">Failed uploads, checksum mismatches, and stale backup alerts.</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm" type="button" onclick="loadErrors()">Refresh</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="retryAll()">
+          <svg class="icon icon-sm"><use href="#icon-retry"></use></svg>
+          <span>Retry / Resolve All</span>
+        </button>
+      </div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>User</th>
+          <th>Code</th>
+          <th>Filename</th>
+          <th>Message</th>
+        </tr>
+      </thead>
+      <tbody id="errorsBody"></tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadErrors() {
+  const res = await fetch('/api/errors', { headers: SafeApp.authHeaders(true) });
+  if (res.status === 401) { SafeApp.openAuthModal(); return; }
+  const data = await res.json();
+  const tbody = document.getElementById('errorsBody');
+  const errs = data.errors || [];
+  tbody.innerHTML = errs.length ? errs.map(e => `<tr>
+    <td class="muted">${SafeApp.escapeHtml(e.created_at || '')}</td>
+    <td>${SafeApp.escapeHtml(e.user || '—')}</td>
+    <td><span class="status-exception status-error">${SafeApp.escapeHtml(e.error_code || 'ERROR')}</span></td>
+    <td>${SafeApp.escapeHtml(e.filename || '—')}</td>
+    <td>${SafeApp.escapeHtml(e.message || '')}</td>
+  </tr>`).join('') : '<tr><td colspan="5" class="muted">No active errors.</td></tr>';
+
+  const ar = await fetch('/api/alerts/stale', { headers: SafeApp.authHeaders(true) });
+  const ad = await ar.json();
+  const box = document.getElementById('staleAlertsBox');
+  const alerts = ad.alerts || [];
+  if (alerts.length) {
+    box.classList.remove('hidden');
+    box.innerHTML = alerts.map(a => `<div class="banner banner-warn" style="margin-bottom:10px;">
+      <span><strong>Stale Backup Alert:</strong> ${SafeApp.escapeHtml(a.user)} has not synced in ${a.days_since} days (threshold: ${a.threshold_days} days).</span>
+    </div>`).join('');
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+async function retryAll() {
+  await fetch('/api/errors/retry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({}),
+  });
+  loadErrors();
+}
+
+document.addEventListener('DOMContentLoaded', loadErrors);
+</script>
+{% endblock %}

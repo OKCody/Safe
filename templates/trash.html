@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Safe — Trash Bin{% endblock %}
+
+{% block content %}
+<main class="main-content" style="max-width:1000px;width:100%;margin:0 auto;">
+  <div class="glass-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <div>
+        <h1 style="margin:0;font-size:20px;">Trash Bin</h1>
+        <div class="muted" style="font-size:12.5px;">Soft-deleted items stay in <code>/_trash/&lt;YYYY&gt;/</code> and suppress iPhone re-uploads.</div>
+      </div>
+      <button class="btn btn-sm" type="button" onclick="loadTrash()">Refresh</button>
+    </div>
+    <div id="trashMsg" class="banner banner-err hidden" style="margin-bottom:10px;"></div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Filename</th>
+          <th>Year</th>
+          <th>Size</th>
+          <th style="text-align:right;">Restore</th>
+        </tr>
+      </thead>
+      <tbody id="trashBody"></tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadTrash() {
+  const user = localStorage.getItem('safe_user') || 'cody';
+  const res = await fetch('/api/trash?user=' + encodeURIComponent(user), { headers: SafeApp.authHeaders(true) });
+  if (res.status === 401) { SafeApp.openAuthModal(); return; }
+  const data = await res.json();
+  const tbody = document.getElementById('trashBody');
+  const items = data.items || [];
+  tbody.innerHTML = items.length ? items.map(it => {
+    const yr = it.year || (it.creation_ts_utc || '2026').slice(0, 4);
+    return `<tr>
+      <td>${SafeApp.escapeHtml(it.filename)}</td>
+      <td class="muted">${yr}</td>
+      <td class="muted">${SafeApp.formatBytes(it.size_bytes)}</td>
+      <td style="text-align:right;">
+        <button class="btn btn-sm" type="button" onclick="restoreItem(${yr}, '${SafeApp.escapeHtml(it.filename)}')">
+          <svg class="icon icon-sm"><use href="#icon-restore"></use></svg>
+          <span>Restore</span>
+        </button>
+      </td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="4" class="muted">Trash Bin is empty.</td></tr>';
+}
+
+async function restoreItem(year, filename) {
+  const msg = document.getElementById('trashMsg');
+  msg.classList.add('hidden');
+  const user = localStorage.getItem('safe_user') || 'cody';
+  const res = await fetch('/api/trash/restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ user, year, filename }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    msg.textContent = (res.status === 409 ? '409 Conflict: ' : '') + (data.message || 'Restore failed.');
+    msg.classList.remove('hidden');
+    return;
+  }
+  loadTrash();
+}
+
+document.addEventListener('DOMContentLoaded', loadTrash);
+</script>
+{% endblock %}

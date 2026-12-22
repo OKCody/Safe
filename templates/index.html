@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Safe — File Archive{% endblock %}
+
+{% block content %}
+<div class="workspace">
+  <aside class="sidebar">
+    <div>
+      <div class="tree-section-label">Archive</div>
+      <ul class="tree-list" id="folderTree">
+        <li><button class="tree-item active" type="button" onclick="SafeApp.browse('/')">Loading...</button></li>
+      </ul>
+
+      <div class="tree-section-label hidden" id="yearsLabel">Years</div>
+      <ul class="tree-list hidden" id="yearsList"></ul>
+    </div>
+
+    <div class="drive-footer-card">
+      <div class="drive-footer-info">
+        <svg class="icon icon-sm"><use href="#icon-drive"></use></svg>
+        <div>
+          <div style="font-weight:600;" id="footerPrimaryName">Primary</div>
+          <div class="drive-footer-meta" id="footerPrimaryFree">Checking...</div>
+        </div>
+      </div>
+      <div class="row" style="gap:4px;">
+        <a href="/settings" class="btn-icon" title="Unmount / Drive Roles">
+          <svg class="icon icon-sm"><use href="#icon-unmount"></use></svg>
+        </a>
+        <button class="btn-icon" type="button" onclick="SafeApp.refreshStatus()" title="Refresh status">
+          <svg class="icon icon-sm"><use href="#icon-sync"></use></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div id="reconcileBanner" class="banner banner-warn hidden">
+      <div>
+        <strong>Reconcile Recommended:</strong>
+        <span id="reconcileReasonText">Disk contents differ from index.sqlite.</span>
+      </div>
+      <button class="btn btn-primary btn-sm" type="button" onclick="SafeApp.runReconcile()">Run Reconcile Scan</button>
+    </div>
+
+    <div id="uploadDropzone" class="dropzone">
+      <div class="dropzone-left">
+        <svg class="icon icon-lg"><use href="#icon-back-up"></use></svg>
+        <div>
+          <div class="dropzone-title">Back Up — Drag &amp; drop files here</div>
+          <div class="dropzone-sub" id="dropzoneTarget">Target: /</div>
+        </div>
+      </div>
+      <div>
+        <input type="file" id="webFileInput" multiple class="hidden">
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('webFileInput').click()">Choose Files</button>
+      </div>
+    </div>
+    <div id="uploadResult" class="banner banner-info hidden"></div>
+
+    <!-- Standard Folder-Tree File List -->
+    <section id="filesView" class="glass-card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <div>
+          <h1 style="margin:0;font-size:18px;" id="currentPathTitle">/</h1>
+          <div class="muted" style="font-size:12px;" id="currentPathMeta">General-purpose folder view</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm hidden" id="openTimelineBtn" type="button" onclick="SafeApp.switchToTimeline()">
+            <svg class="icon icon-sm"><use href="#icon-timeline"></use></svg>
+            <span>Open Timeline</span>
+          </button>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Size</th>
+            <th>Status</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="filesTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Opt-In Photo Timeline View -->
+    <section id="timelineView" class="hidden">
+      <div class="timeline-toolbar">
+        <div>
+          <h1 style="margin:0;font-size:20px;" id="timelineTitle">Timeline</h1>
+          <div class="muted" style="font-size:12px;" id="timelineSubtitle">UTC-partitioned year folders</div>
+        </div>
+        <div class="timeline-controls">
+          <label class="row" style="cursor:pointer;">
+            <input type="checkbox" id="favoritesOnlyToggle" onchange="SafeApp.loadTimeline()">
+            <svg class="icon icon-sm"><use href="#icon-favorite"></use></svg>
+            <span>Favorites</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input type="checkbox" id="livePreviewToggle" checked>
+            <svg class="icon icon-sm"><use href="#icon-live-photo"></use></svg>
+            <span>Live Preview</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input type="checkbox" id="showThumbsToggle" checked onchange="SafeApp.loadTimeline()">
+            <span>Thumbs</span>
+          </label>
+          <input type="range" id="thumbSizeSlider" min="110" max="320" value="190" title="Thumbnail size"
+                 oninput="document.documentElement.style.setProperty('--thumb-size', this.value + 'px')">
+          <button class="btn btn-sm" type="button" onclick="SafeApp.exportCsv()">Export CSV</button>
+          <button class="btn btn-sm" type="button" onclick="SafeApp.regenerateDb()">Regenerate Database</button>
+        </div>
+      </div>
+      <div id="timelineContainer"></div>
+    </section>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => SafeApp.initIndex());
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Safe — Settings &amp; Drives{% endblock %}
+
+{% block content %}
+<main class="main-content" style="max-width:1100px;width:100%;margin:0 auto;">
+  <div id="settingsStatus" class="banner banner-info hidden"></div>
+
+  <div class="glass-card">
+    <h1 style="margin:0 0 12px;font-size:20px;">Drives &amp; Role Assignment</h1>
+    <div class="muted" style="font-size:12.5px;margin-bottom:12px;">
+      Roles persist by hardware UUID/PARTUUID. Unmount returns <code>409 Conflict</code> if Samba or a process holds an open handle.
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Device / Label</th>
+          <th>UUID</th>
+          <th>FS</th>
+          <th>Status</th>
+          <th>Role</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="drivesBody"></tbody>
+    </table>
+  </div>
+
+  <div class="glass-card">
+    <h2 style="margin:0 0 12px;font-size:17px;">Add User</h2>
+    <p class="muted" style="font-size:12.5px;margin-top:0;">
+      Creates the lowercase user folder and Flask PIN only. Run <code>sudo smbpasswd -a &lt;username&gt;</code> over SSH to set Samba credentials.
+    </p>
+    <div class="form-grid">
+      <div class="form-field"><label>Username (lowercase)</label><input id="newUser" type="text" placeholder="sarah"></div>
+      <div class="form-field"><label>Display Name</label><input id="newDisplay" type="text" placeholder="Sarah"></div>
+      <div class="form-field"><label>User PIN</label><input id="newPin" type="password" placeholder="4-6 digits"></div>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="btn btn-primary btn-sm" type="button" onclick="createUser()">Create User</button>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h2 style="margin:0 0 12px;font-size:17px;">3-2-1 Backup Jobs &amp; Previews</h2>
+    <div class="row">
+      <button class="btn btn-sm" type="button" onclick="triggerJob('/api/jobs/rsync', 'rsync')">Run rsync Mirror</button>
+      <button class="btn btn-sm" type="button" onclick="triggerJob('/api/jobs/scrub', 'scrub')">Run SHA-256 Scrub</button>
+      <button class="btn btn-sm" type="button" onclick="triggerJob('/api/jobs/rclone', 'rclone')">Run rclone Offsite</button>
+      <button class="btn btn-sm" type="button" onclick="genPreviews()">Generate Thumbnails</button>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h2 style="margin:0 0 12px;font-size:17px;">Remote Access &amp; Safeguards</h2>
+    <p class="muted" style="font-size:12.5px;margin:0;">
+      Primary use is home Wi-Fi. When accessing Safe outside your home network, use a VPN (WireGuard/Tailscale) or an HTTPS reverse proxy so PINs/tokens never travel over plaintext HTTP.
+    </p>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showMsg(text, isErr = false) {
+  const el = document.getElementById('settingsStatus');
+  el.className = 'banner ' + (isErr ? 'banner-err' : 'banner-info');
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+async function loadDrives() {
+  const res = await fetch('/api/drives', { headers: SafeApp.authHeaders(true) });
+  if (res.status === 401 || res.status === 403) { SafeApp.openAuthModal(); return; }
+  const data = await res.json();
+  const tbody = document.getElementById('drivesBody');
+  tbody.innerHTML = (data.drives || []).map(d => `<tr>
+    <td><strong>${SafeApp.escapeHtml(d.label || d.device || 'Drive')}</strong><div class="muted" style="font-size:11px;">${SafeApp.escapeHtml(d.mount_point || '')}</div></td>
+    <td><code>${SafeApp.escapeHtml(d.uuid || '')}</code></td>
+    <td>${SafeApp.escapeHtml(d.fs_type || '')}</td>
+    <td>${d.mounted ? 'Mounted' : 'Unmounted'}</td>
+    <td>
+      <select onchange="setRole('${SafeApp.escapeHtml(d.uuid)}', this.value)">
+        ${['Unassigned','Primary','Secondary','Offsite','Preview'].map(r => `<option value="${r}" ${d.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+      </select>
+    </td>
+    <td style="text-align:right;">
+      ${d.mounted
+        ? `<button class="btn btn-sm" type="button" onclick="unmountDrive('${SafeApp.escapeHtml(d.role)}')">Unmount</button>`
+        : `<button class="btn btn-sm" type="button" onclick="mountDrive('${SafeApp.escapeHtml(d.uuid)}', '${SafeApp.escapeHtml(d.role)}')">Mount</button>`}
+    </td>
+  </tr>`).join('');
+}
+
+async function setRole(uuid, role) {
+  if (role === 'Unassigned') return;
+  const res = await fetch('/api/drives/role', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ uuid, role }),
+  });
+  const data = await res.json();
+  showMsg(res.ok ? `Assigned ${uuid} to ${role}.` : (data.message || 'Failed'), !res.ok);
+  loadDrives();
+}
+
+async function mountDrive(uuid, role) {
+  const res = await fetch('/api/drives/mount', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ uuid, role: role === 'Unassigned' ? 'Primary' : role }),
+  });
+  const data = await res.json();
+  showMsg(res.ok ? `Mounted ${data.mount_point}.` : (data.message || 'Mount failed'), !res.ok);
+  loadDrives();
+}
+
+async function unmountDrive(role) {
+  const res = await fetch('/api/drives/unmount', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ role }),
+  });
+  const data = await res.json();
+  showMsg(res.ok ? `Unmounted ${role} safely.` : (data.message || 'Unmount failed'), !res.ok);
+  loadDrives();
+}
+
+async function createUser() {
+  const username = document.getElementById('newUser').value.trim().toLowerCase();
+  const display_name = document.getElementById('newDisplay').value.trim();
+  const pin = document.getElementById('newPin').value.trim();
+  const res = await fetch('/api/users/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ username, display_name, pin }),
+  });
+  const data = await res.json();
+  showMsg(res.ok ? `Created '${data.user}'. Next: ${data.smb_notice}` : (data.message || 'Create user failed'), !res.ok);
+}
+
+async function triggerJob(url, name) {
+  const res = await fetch(url, { method: 'POST', headers: SafeApp.authHeaders(true) });
+  const data = await res.json();
+  showMsg(res.ok ? `Started ${name} job (${data.job_id}).` : (data.message || `${name} failed`), !res.ok);
+}
+
+async function genPreviews() {
+  const user = localStorage.getItem('safe_user') || 'cody';
+  const year = new Date().getUTCFullYear();
+  const res = await fetch('/api/preview/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...SafeApp.authHeaders(true) },
+    body: JSON.stringify({ user, year }),
+  });
+  const data = await res.json();
+  showMsg(res.ok ? `Generated ${data.generated} previews (Preview mounted: ${data.preview_drive_mounted}).` : (data.message || 'Failed'), !res.ok);
+}
+
+document.addEventListener('DOMContentLoaded', loadDrives);
+</script>
+{% endblock %}

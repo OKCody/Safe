@@ -1,0 +1,19 @@
+[Unit]
+Description=Safe File Archive Backend (Waitress WSGI)
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=safe
+Group=sambashare
+WorkingDirectory=/opt/safe-server
+ExecStart=/opt/safe-server/venv/bin/python3 /opt/safe-server/wsgi.py
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=safe-server
+
+[Install]
+WantedBy=multi-user.target
